@@ -110,7 +110,7 @@ The table lists the units that build each requirement. U6 checks them on the con
 - **Sound RAM is allowed.** Sega's manual forbids single-byte writes from the main CPU, but every pattern written on this console read back correctly.
 - **Reads of hidden addresses are refused.** The firmware returns `FF5C` for them, which looks like real data. The error names the blocked range and points to the workaround in `docs/datalink.md`.
 - **Every read is closed while the link still answers.** The box replies only to packets it accepted, so a complete reply shows where the read stands, even if its contents are corrupted. The table under High-Level Technical Design gives the rule for each case. When the state is unknown, the connection sends nothing more and tells the user to turn the console off and on.
-- **Opening the connection clears leftovers.** It sends 200 zero bytes, discards any input, then makes one small complete read. The zero bytes clear a packet that an earlier run cut off, and do nothing on an idle link. They cannot close a read that a killed run left open. In that case the small read jams the link, and the user has to turn the console off and on.
+- **Opening the connection clears leftovers.** It sends 200 zero bytes, discards any input, then writes one byte to the boot ROM, which changes nothing. The zero bytes clear a packet that an earlier run cut off, and do nothing on an idle link. They cannot close a read that a killed run left open. In that case the write jams the link, and the user has to turn the console off and on. The check is a write because the box holds a packet that is sent while the console is off. A held read packet would freeze the menu at the next power-on.
 - **The start of a program goes last.** `run` writes everything after the first chunk, then sends the first chunk with write-and-run. A failure before that packet means the program did not start. A lost reply to that packet is reported as "may have started" and is never resent.
 - **`run` does not check the program afterwards.** A program without the monitor does not answer, and polling it could leave a read open.
 - **The monitor calls the Action Replay's handler.** It is a few instructions and already tested. It ties programs to firmware 2.01, so the monitor source says so.
@@ -168,7 +168,7 @@ Read states inside the connection:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle: open, clear leftovers, small read succeeds
+    [*] --> Idle: open, clear leftovers, boot ROM write succeeds
     Idle --> ReadOpen: first read packet sent, reply seen
     ReadOpen --> ReadOpen: middle packet, reply good
     ReadOpen --> Idle: closing packet, reply seen
@@ -368,7 +368,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** Both jobs pass. Changing one byte of a committed program makes the Ubuntu job fail.
 
-- [ ] **U6. Hardware check, documentation and removal of the Python reader**
+- [x] **U6. Hardware check, documentation and removal of the Python reader**
 
 **Goal:** Confirm the tool on the real console, then make it the documented way in.
 
@@ -394,7 +394,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** Every checklist item has a recorded result, and the README leads a new user to a passing `saturn test`.
 
-- [ ] **U7. Controllers**
+- [x] **U7. Controllers**
 
 **Goal:** Show connected controllers and pressed buttons while a program runs.
 

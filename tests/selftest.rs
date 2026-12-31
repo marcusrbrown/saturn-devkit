@@ -23,6 +23,8 @@ const STEPS: [Step; 8] = [
     Step::MenuAnswers,
 ];
 
+/// Packets that open the connection.
+const OPENING: usize = 1;
 // Packets after the connection is open, counted from 0.
 const CLEAR_PACKET: usize = 0;
 const RUN_PACKET: usize = 1;
@@ -121,7 +123,7 @@ fn the_status_block_is_cleared_before_the_program_is_loaded() {
     let sim = console(Program::default());
     sim.poke(STATUS, &[0xEE; 0x44]);
     assert!(test(&sim).result.is_ok());
-    let first = sim.packets().split_off(2).remove(CLEAR_PACKET);
+    let first = sim.packets().split_off(OPENING).remove(CLEAR_PACKET);
     assert_eq!((first.opcode, first.address), (WRITE, STATUS));
     assert_eq!(first.data, [0; 0x40]);
     assert_eq!(sim.peek(STATUS + 0x10, 0x30), [0; 0x30]);
@@ -316,7 +318,7 @@ fn a_silent_link_gets_nothing_more_and_says_the_program_may_run() {
         "{failure}"
     );
     assert_eq!(stop_writes(&sim), 0);
-    assert_eq!(sim.packets().len(), 2 + SIGNATURE_PACKET + 1);
+    assert_eq!(sim.packets().len(), OPENING + SIGNATURE_PACKET + 1);
 }
 
 #[test]

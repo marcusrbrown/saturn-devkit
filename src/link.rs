@@ -14,6 +14,9 @@ use std::time::{Duration, Instant};
 use crate::memory::{self, RangeError};
 use crate::packet::{self, Corruption, MAX_DATA, ReadStep, Rejected, Request, WriteKind};
 
+/// The uncached view. A write through the cached view would change the copy of
+/// the boot ROM in the CPU's cache.
+const BOOT_ROM: u32 = 0x2000_0000;
 /// The time from sending a packet to having its whole reply.
 const REPLY_DEADLINE: Duration = Duration::from_secs(2);
 /// The input counts as empty once nothing has arrived for this long.
@@ -113,7 +116,7 @@ pub struct Link<S> {
 
 impl<S: Read + Write> Link<S> {
     /// Clears what an earlier run may have left, then checks that the Saturn
-    /// answers a small read.
+    /// answers a one-byte write to the boot ROM, which changes nothing.
     ///
     /// Setting `cancel` makes calls on this connection stop between packets with
     /// the link left usable. The connection never clears the flag.
@@ -141,7 +144,12 @@ impl<S: Read + Write> Link<S> {
         link.send(&CLEARING, Instant::now() + reply_deadline)
             .map_err(Error::Io)?;
         link.drain()?;
-        link.read(0, 1, &mut |_| {})?;
+        // When the Saturn is off, the box holds this packet and the Saturn takes it
+        // when it is turned on. A read packet would then open a read that nobody
+        // closes. A write is complete in itself, and the boot ROM ignores it.
+        link.check_cancel()?;
+        let request = Request::write(WriteKind::Store, BOOT_ROM, &[0]).expect("1 byte");
+        link.exchange(&request)?;
         Ok(link)
     }
 

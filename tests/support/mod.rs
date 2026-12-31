@@ -101,6 +101,9 @@ struct Console {
     write_stalled: bool,
     program: Option<Program>,
     running: bool,
+    off: bool,
+    /// The packet that the box holds until the Saturn takes it.
+    held: Option<Packet>,
 }
 
 #[derive(Clone)]
@@ -151,6 +154,25 @@ impl Sim {
     /// Whether the played program has not returned.
     pub fn running(&self) -> bool {
         self.console().running
+    }
+
+    /// Turns the Saturn off. The box takes one packet and holds it.
+    pub fn turn_off(&self) {
+        let mut console = self.console();
+        console.off = true;
+        console.read_open = false;
+        console.jammed = false;
+        console.running = false;
+    }
+
+    /// Turns the Saturn on. It carries out the packet that the box holds, and
+    /// nobody hears the reply.
+    pub fn turn_on(&self) {
+        let mut console = self.console();
+        console.off = false;
+        if let Some(packet) = console.held.take() {
+            let _ = console.carry_out(&packet);
+        }
     }
 
     pub fn jammed(&self) -> bool {
@@ -250,9 +272,14 @@ impl Console {
         }
     }
 
+    /// The boot ROM ignores writes, but a write through the cached view changes the
+    /// copy in the CPU's cache, which later reads return.
     fn store(&mut self, address: u32, data: &[u8]) {
         for (offset, byte) in data.iter().enumerate() {
-            self.memory.insert(cached(address + offset as u32), *byte);
+            let address = address + offset as u32;
+            if !(0x2000_0000..0x2008_0000).contains(&address) {
+                self.memory.insert(cached(address), *byte);
+            }
         }
     }
 
@@ -283,6 +310,10 @@ impl Console {
         let number = self.packets.len();
         self.packets.push(packet.clone());
         if self.jammed {
+            return;
+        }
+        if self.off {
+            self.held.get_or_insert(packet);
             return;
         }
 

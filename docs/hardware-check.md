@@ -13,8 +13,10 @@ Build with `cargo build --release`. Turn the Saturn on and leave it at the Actio
 | Each writable region | 511 random bytes at `0x002F0000`, `0x05A7F000`, `0x05C7F000` and `0x05E7F000` | Identical | Pass |
 | Read while a program runs | `saturn run 0x06014000 saturn/test.prg`, then `saturn read 0x06015000 8` twice | The second word rises | Pass |
 | Ctrl-C | Press Ctrl-C during a long read, then run `saturn read 0 16` | Exit code 130, no output file, and the second read works | Pass. Also passes for `kill` and a closed terminal. |
-| Console off | `saturn read 0 16` with the console off | An error within a few seconds that says to check the menu | Not run |
-| Cable pulled | Pull the USB cable during a long read | An error within a few seconds | Not run |
+| Controllers | `saturn pads`, then press every button | Each button by name. After Ctrl-C the menu accepts input. | Pass, all 13 buttons in port 1. Port 2 and other devices were not tested. |
+| Console off | `saturn read 0 16` with the console off | An error within a few seconds that says to check the menu | Pass, 2.6 s |
+| Power on after that | Turn the console on, then `saturn read 0 16` | The menu accepts input, and the read works | Pass |
+| Cable pulled | Pull the USB cable during a read | An error within a few seconds that says to check the cable, and no output file | Pass |
 
 Regions other than high work RAM can hold menu data. Read them first, and write the old bytes back afterwards.
 

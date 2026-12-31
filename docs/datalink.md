@@ -74,6 +74,10 @@ The box collects a whole packet and checks its sum before it passes anything to 
 
 Sending 200 zero bytes to an idle link does no harm. In the one jam where Reset was tried, it brought back a frozen menu, and only turning the console off and on cleared it.
 
+The box also holds a packet that is sent while the Saturn is off, and the Saturn carries it out when it is turned on. If that packet is `01`, the menu freezes at power-on, because nobody closes the read. A `09` packet does no harm.
+
+To check that the Saturn answers, write one byte to the boot ROM through its uncached view, `0x20000000`. That takes a single packet, opens no read and changes nothing. A write to `0x00000000` can change the copy in the CPU's cache, and later reads then return the wrong byte.
+
 The host cannot safely ask whether a read is open, because the wrong guess jams the link. A program must close every read that it starts.
 
 The reply to `19` arrives as soon as the program starts, not when it returns.

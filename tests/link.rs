@@ -71,11 +71,12 @@ fn assert_closed(link: &mut Link<Sim>, sim: &Sim) {
 }
 
 #[test]
-fn opening_sends_zeros_then_makes_one_small_read() {
+fn opening_sends_zeros_then_writes_one_byte_to_the_boot_rom() {
     let sim = Sim::new();
     open(&sim);
-    assert_eq!(sim.bytes_received(), 200 + 2 * 9);
-    assert_eq!(shapes(&sim.packets()), [(FIRST, 0, 1), (LAST, 0, 1)]);
+    assert_eq!(sim.bytes_received(), 200 + 10);
+    assert_eq!(shapes(&sim.packets()), [(WRITE, 0x2000_0000, 1)]);
+    assert_eq!(sim.stored_addresses(), []);
     sim.assert_idle();
 }
 
@@ -102,8 +103,21 @@ fn opening_clears_a_cut_off_packet() {
         open(&sim);
         sim.assert_idle();
         assert_eq!(sim.stored_addresses(), [], "cut at {cut}");
-        assert_eq!(shapes(&sim.packets()), [(FIRST, 0, 1), (LAST, 0, 1)]);
+        assert_eq!(shapes(&sim.packets()), [(WRITE, 0x2000_0000, 1)]);
     }
+}
+
+#[test]
+fn a_command_while_the_console_is_off_does_no_harm_once_it_is_on() {
+    let sim = Sim::new();
+    sim.turn_off();
+    assert!(matches!(open_error(&sim), Error::NoAnswer { .. }));
+    assert!(matches!(open_error(&sim), Error::NoAnswer { .. }));
+    sim.turn_on();
+    sim.assert_idle();
+    let mut link = open(&sim);
+    assert_eq!(read(&mut link, 0, 4).unwrap(), sim.peek(0, 4));
+    sim.assert_idle();
 }
 
 #[test]
@@ -123,7 +137,7 @@ fn the_simulated_console_jams_like_the_real_one() {
     let sim = Sim::new();
     sim.clone().write_all(&first).unwrap();
     let error = open_error(&sim);
-    assert!(matches!(error, Error::NoAnswer { address: 0 }), "{error:?}");
+    assert!(matches!(error, Error::NoAnswer { .. }), "{error:?}");
     assert!(sim.jammed());
 }
 
@@ -491,7 +505,7 @@ fn a_silent_saturn_gives_an_error_within_the_deadline() {
     // The real deadline of 2 seconds.
     let result = Link::open(sim.clone(), cancel);
     let elapsed = started.elapsed();
-    assert!(matches!(result, Err(Error::NoAnswer { address: 0 })));
+    assert!(matches!(result, Err(Error::NoAnswer { .. })));
     assert!(elapsed >= Duration::from_secs(2), "{elapsed:?}");
     assert!(elapsed < Duration::from_millis(3500), "{elapsed:?}");
     assert_eq!(sim.packet_count(), 1);
