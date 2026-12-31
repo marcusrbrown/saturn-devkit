@@ -1,0 +1,16 @@
+# Memory dumps, boot ROMs, cartridge firmware and disc images are never published.
+/dumps/
+*.bin
+*.iso
+*.cue
+*.img
+*.chd
+
+# Original phone photos carry GPS coordinates. Publish stripped copies only.
+/photos/originals/
+*.HEIC
+*.heic
+
+.DS_Store
+__pycache__/
+/target/
