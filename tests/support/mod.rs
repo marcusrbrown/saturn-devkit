@@ -46,6 +46,39 @@ pub enum Fault {
     ReadFails(io::ErrorKind),
 }
 
+/// Where the test program is loaded and keeps its status block.
+pub const PROGRAM: u32 = 0x0601_4000;
+pub const STATUS: u32 = 0x0601_5000;
+pub const COUNTER: u32 = STATUS + 4;
+pub const STOP: u32 = STATUS + 8;
+pub const EXIT: u32 = STATUS + 12;
+
+/// What the simulated console does once the program at [`PROGRAM`] is started.
+/// The program runs between packets: it counts, and leaves when the stop flag is
+/// set.
+#[derive(Debug, Clone, Copy)]
+pub struct Program {
+    pub signature: u32,
+    pub counter_start: u32,
+    pub counter_step: u32,
+    pub exit_marker: Option<u32>,
+    /// Keep counting after writing the exit marker.
+    pub keeps_counting: bool,
+}
+
+impl Default for Program {
+    /// What `saturn/test.s` does.
+    fn default() -> Self {
+        Self {
+            signature: u32::from_be_bytes(*b"TEST"),
+            counter_start: 0,
+            counter_step: 1,
+            exit_marker: Some(u32::from_be_bytes(*b"END!")),
+            keeps_counting: false,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Console {
     incoming: Vec<u8>,
@@ -62,6 +95,8 @@ struct Console {
     idle: Option<io::ErrorKind>,
     write_step: Option<usize>,
     write_stalled: bool,
+    program: Option<Program>,
+    running: bool,
 }
 
 #[derive(Clone)]
@@ -101,6 +136,17 @@ impl Sim {
 
     pub fn bytes_received(&self) -> usize {
         self.console().bytes_received
+    }
+
+    /// Plays `program` when a write-and-run packet calls [`PROGRAM`]. Without
+    /// this, the call returns at once.
+    pub fn play(&self, program: Program) {
+        self.console().program = Some(program);
+    }
+
+    /// Whether the played program has not returned.
+    pub fn running(&self) -> bool {
+        self.console().running
     }
 
     pub fn jammed(&self) -> bool {
@@ -245,6 +291,7 @@ impl Console {
             self.jammed = true;
             return;
         };
+        self.run_program(&packet);
         match fault {
             Some(Fault::Flip(index)) => {
                 let index = index % answer.len();
@@ -258,6 +305,34 @@ impl Console {
             Some(Fault::ErrorReply) | None => {}
         }
         self.outgoing.extend(answer);
+    }
+
+    fn word(&self, address: u32) -> u32 {
+        u32::from_be_bytes([0, 1, 2, 3].map(|offset| self.byte(address + offset)))
+    }
+
+    /// Lets the played program run after `packet` has been carried out.
+    fn run_program(&mut self, packet: &Packet) {
+        let Some(program) = self.program else { return };
+        if packet.opcode == RUN && cached(packet.address) == PROGRAM {
+            self.running = true;
+            self.store(STATUS, &program.signature.to_be_bytes());
+            self.store(COUNTER, &program.counter_start.to_be_bytes());
+        }
+        if !self.running {
+            return;
+        }
+        if self.word(STOP) != 0 {
+            if let Some(marker) = program.exit_marker {
+                self.store(EXIT, &marker.to_be_bytes());
+            }
+            if !program.keeps_counting {
+                self.running = false;
+                return;
+            }
+        }
+        let counter = self.word(COUNTER).wrapping_add(program.counter_step);
+        self.store(COUNTER, &counter.to_be_bytes());
     }
 
     /// The reply to a packet, or `None` if the packet jams the link.
