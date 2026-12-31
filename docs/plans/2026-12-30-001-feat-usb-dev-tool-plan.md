@@ -46,7 +46,7 @@ The table lists the units that build each requirement. U6 checks them on the con
 - No graphical app.
 - No support for the other DataLink revision, which runs at a different speed.
 - Only macOS on Apple Silicon is tested or promised.
-- The tool sends no writes to hardware registers, sound RAM, colour RAM or the cartridge's 4 MiB of expansion RAM in this version. Programs running on the Saturn can still use them.
+- The tool sends no writes to hardware registers, colour RAM or the cartridge's 4 MiB of expansion RAM in this version. Programs running on the Saturn can still use them.
 - No built-in way to read the addresses that the firmware hides. That needs a small Saturn program, as described in `docs/datalink.md`.
 
 ### Deferred to Separate Tasks
@@ -67,7 +67,7 @@ The table lists the units that build each requirement. U6 checks them on the con
 - [`serialport` 4.10.1](https://github.com/serialport/serialport-rs/tree/v4.10.1): sets non-standard speeds on macOS through `IOSSIOSPEED`, reports the USB product name, and lists each device twice, as `/dev/cu.*` and `/dev/tty.*`.
 - [Satlink-Linux](https://github.com/VGKintsugi/Satlink-Linux): sends the start of the program last, with the write-and-run packet.
 - [Ubuntu 24.04 packages](https://packages.ubuntu.com/noble/allpackages): `binutils-sh-elf` 2.40+2, enough to assemble and link without GCC.
-- Sega's manuals: the [VDP2 colour offset registers](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p13_10.htm) cannot be read back, and writing zero to the enable register turns the effect off. [VDP1](https://docs.exodusemulator.com/Archives/SSDDV1R1E/b/b01/hon/p019.htm) and [VDP2](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p01_20.htm) video RAM accept single-byte writes. Colour RAM and [sound RAM](https://infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_10.htm) do not. The [SMPC manual](https://infochunk.com/saturn/segahtml_en/hard/smpc/hon/p03_12.htm) covers controller reading.
+- Sega's manuals: the [VDP2 colour offset registers](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p13_10.htm) cannot be read back, and writing zero to the enable register turns the effect off. [VDP1](https://docs.exodusemulator.com/Archives/SSDDV1R1E/b/b01/hon/p019.htm) and [VDP2](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p01_20.htm) video RAM accept single-byte writes. Colour RAM does not. The [sound manual](https://infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_10.htm) forbids them for sound RAM. The [SMPC manual](https://infochunk.com/saturn/segahtml_en/hard/smpc/hon/p03_12.htm) covers controller reading.
 
 ## Prior-Art Survey
 
@@ -98,13 +98,16 @@ The table lists the units that build each requirement. U6 checks them on the con
 
 - **One package, library plus binary.** The binary uses only the library's public interface, which keeps R14 honest without a workspace.
 - **`serialport` and `clap`.** `serialport` covers both the unusual speed and the USB product name. Its MPL-2.0 licence applies to its own files and is compatible with this MIT project. `serial2` would need separate USB lookup code. `nusb` would bypass the macOS driver that already works.
+- **`ctrlc` for Ctrl-C.** The standard library has no signal handling, and an unhandled Ctrl-C can jam the link.
 - **The connection owns all safety rules.** Address checks, read closing and recovery live in the library, so every caller gets them.
 - **Writes use an allowlist.** A missed alias is then refused instead of allowed. The writable regions are:
   - low work RAM, `0x00200000`-`0x002FFFFF`
   - high work RAM, `0x06000000`-`0x060FFFFF`
+  - sound RAM, `0x05A00000`-`0x05A7FFFF`
   - VDP1 video RAM, `0x05C00000`-`0x05C7FFFF`
   - VDP2 video RAM, `0x05E00000`-`0x05E7FFFF`
-- **Sound RAM and colour RAM are left out.** The handler writes single bytes, and Sega's manuals forbid single-byte writes to both. A program can load its own sound and colour data from work RAM.
+- **Colour RAM is left out.** The handler writes single bytes, and Sega's manual forbids them there. A program can load its own colours from work RAM.
+- **Sound RAM is allowed.** Sega's manual forbids single-byte writes from the main CPU, but every pattern written on this console read back correctly.
 - **Reads of hidden addresses are refused.** The firmware returns `FF5C` for them, which looks like real data. The error names the blocked range and points to the workaround in `docs/datalink.md`.
 - **Every read is closed while the link still answers.** The box replies only to packets it accepted, so a complete reply shows where the read stands, even if its contents are corrupted. The table under High-Level Technical Design gives the rule for each case. When the state is unknown, the connection sends nothing more and tells the user to turn the console off and on.
 - **Opening the connection clears leftovers.** It sends 200 zero bytes, discards any input, then makes one small complete read. The zero bytes clear a packet that an earlier run cut off, and do nothing on an idle link. They cannot close a read that a killed run left open. In that case the small read jams the link, and the user has to turn the console off and on.
@@ -123,12 +126,12 @@ The table lists the units that build each requirement. U6 checks them on the con
 - Handler call or own copy? Handler call, for the reasons above.
 - How often must a program poll? There is no deadline on the Saturn side: the box waits. Slow polling only slows the host, so the reply deadline is the limit. One call per frame is enough.
 - What if a transfer stops halfway? See the interruption table in `docs/datalink.md`.
+- Which regions accept the handler's single-byte writes? Low work RAM, sound RAM and both video RAMs passed random patterns and single-byte writes on the console while the menu was showing.
 - Which compiler setup? `binutils-sh-elf` on Ubuntu, and the same GNU binutils built for `sh-elf` on a Mac.
 
 ### Deferred to Implementation
 
 - Do macOS and Ubuntu binutils produce identical bytes? If not, the Ubuntu build is the reference.
-- Does video RAM accept the handler's single-byte writes while the menu is drawing? Sega's manuals say yes. Check on the console in U6, and remove any region that fails from the allowlist.
 - What does the operating system report when the cable is pulled during a transfer? The message depends on it.
 - Does reading controllers conflict with the menu's own interrupt code? U7 starts by finding out.
 
@@ -232,7 +235,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 - Edge case: 191 data bytes are accepted and 192 are refused.
 - Edge case: a range that ends exactly at `0xFFFFFFFF` is valid, and one byte longer is refused.
 - Edge case: a write from `0x060FFFFF` of 1 byte is allowed, and of 2 bytes is refused.
-- Edge case: writes to `0x02000000`, `0x22000000`, `0x00180000`, `0x20180000`, `0x02400000`, `0x05A00000`, `0x05F00000` and `0x06100000` are all refused.
+- Edge case: writes to `0x02000000`, `0x22000000`, `0x00180000`, `0x20180000`, `0x02400000`, `0x05A80000`, `0x05F00000` and `0x06100000` are all refused.
 - Edge case (AE3): a write that starts in work RAM and ends outside it is refused as a whole.
 - Edge case: reads that touch `0x02000000`-`0x03FFFFFF` or `0x20000000`-`0x23FFFFFF` at either end are refused, and the error names the range.
 
@@ -376,7 +379,6 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 **Files:**
 - Create: `docs/hardware-check.md`
 - Modify: `README.md`, `docs/datalink.md`
-- Modify only if a memory region fails its check: `src/memory.rs`
 - Delete: `tools/datalink_read.py`
 
 **Approach:**
@@ -436,7 +438,6 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 | The tool is killed, or the cable is pulled, during a read | Cannot be prevented. The next command stops within the deadline and explains the power cycle. |
 | A loaded program writes to the cartridge itself | Accepted. The guard covers what the tool sends, as the requirements state. |
 | A command is used while a program without the monitor is running | The read may stay open and jam the link. `run` and the README warn about it. |
-| Ctrl-C handling needs a third library, `ctrlc` | Needs approval. The alternative is a few lines of unsafe code that call the system's `signal` function. |
 | The simulated Saturn differs from the real one | It copies measured behaviour only, and U6 repeats the important cases on the console. |
 
 Hazards considered and declined:

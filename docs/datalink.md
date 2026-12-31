@@ -70,13 +70,17 @@ The box collects a whole packet and checks its sum before it passes anything to 
 | Any packet cut off partway | The box waits for the rest | Send 200 zero bytes. The box drops the packet and memory is unchanged. |
 | Read stopped after `01`, before `21` | Works again once `21` is sent, even after the port is reopened | Send `21` |
 | New `01` while a read is open | Link jams and the menu freezes | Power cycle |
-| `21` when no read is open | Link jams | Power cycle |
+| `21` when no read is open | Link jams, but the menu still accepts controller input | Power cycle |
 
 Sending 200 zero bytes to an idle link does no harm. In the one jam where Reset was tried, it brought back a frozen menu, and only turning the console off and on cleared it.
 
 The host cannot safely ask whether a read is open, because the wrong guess jams the link. A program must close every read that it starts.
 
 The reply to `19` arrives as soon as the program starts, not when it returns.
+
+### Memory that accepts writes
+
+The handler writes one byte at a time. On this console, random patterns and single bytes read back correctly from low work RAM, sound RAM, VDP1 video RAM and VDP2 video RAM. Sega's [sound manual](https://infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_10.htm) forbids single-byte access to sound RAM from the main CPU, so other consoles may differ. Colour RAM does not accept single-byte writes, according to [Sega's VDP2 manual](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p01_20.htm). That was not tested.
 
 ### Addresses the read command hides
 
