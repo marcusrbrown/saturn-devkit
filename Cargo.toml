@@ -1,0 +1,10 @@
+[package]
+name = "saturn-devkit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Read, write and run Sega Saturn memory over a USB DataLink"
+license = "MIT"
+repository = "https://github.com/marcusrbrown/saturn-devkit"
+
+[dependencies]
