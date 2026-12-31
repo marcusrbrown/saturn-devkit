@@ -206,7 +206,7 @@ All commands accept `--port`. Exit codes are 0 for success, 1 for a failure and 
 
 Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
-- [ ] **U1. Packets and address rules**
+- [x] **U1. Packets and address rules**
 
 **Goal:** Encode and check packets, and classify any address range. No I/O.
 
@@ -241,7 +241,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** Every writable region in this plan and every hidden range in `docs/datalink.md` has a passing test.
 
-- [ ] **U2. Connection with recovery**
+- [x] **U2. Connection with recovery**
 
 **Goal:** Read, write and run over a byte stream, and never leave a read open while the link still answers.
 
@@ -283,7 +283,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** All tests pass without hardware. No test path leaves a read open except when replies stop.
 
-- [ ] **U3. Command-line tool**
+- [x] **U3. Command-line tool**
 
 **Goal:** Provide `find`, `read`, `write` and `run`.
 
@@ -317,7 +317,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** Each failure in R9 has its own message, and `saturn --help` describes every command.
 
-- [ ] **U4. Monitor, test program and `saturn test`**
+- [x] **U4. Monitor, test program and `saturn test`**
 
 **Goal:** Prove the whole path on the console with one command, and give other programs a monitor to include.
 
@@ -348,7 +348,7 @@ Dependency order: U1, U2, U3, U4, then U5 and U6 in either order, then U7.
 
 **Verification:** `saturn test` passes on the console twice in a row without a reset.
 
-- [ ] **U5. Continuous integration**
+- [x] **U5. Continuous integration**
 
 **Goal:** Run the hardware-free checks on every change, and prove that the committed programs match their source.
 

@@ -113,7 +113,6 @@ The other planned projects need the same connection. Without a shared base, each
 - **The host always asks first:** no way has been found for a program to send bytes on its own, so programs leave results in memory for the tool to read.
 - **Port matching uses the USB product name:** the DataLink's USB ID is shared with many other devices. The product name is narrower but not unique, so two matches stop the tool instead of making it guess.
 - **Only known-safe memory is writable:** work RAM, sound RAM and video RAM. Everything else is refused, not warned about. A stray write could damage the only working connection or erase saved games. What the tool can write is cleared by turning the console off. The limit covers what the tool sends, not what a loaded program does.
-- **The Python reader is temporary:** `tools/datalink_read.py` is removed once the Rust tool gives the same results.
 
 ---
 
