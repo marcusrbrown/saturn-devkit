@@ -6,11 +6,11 @@ The "USB DATALINK for Sega Saturn V1.0" box, made by Gaming Enterprises, connect
 
 ## Host side
 
-- Tested: the box contains an FTDI MM232R module (FT232R, USB ID `0403:6001`).
+- Tested: the box contains an FTDI MM232R module (FT232R, USB ID `0403:6001`). Many other devices share that ID. The USB product name, `MM232R USB MODULE`, is narrower but not unique to the DataLink.
 - Tested: macOS 15 attaches its built-in `AppleUSBFTDI` driver and creates `/dev/cu.usbserial-*`. No driver has to be written or installed.
 - Tested: 375000 baud, 8 data bits, no parity, 2 stop bits.
 - Tested: reads work with the console at the menu of Action Replay (Plus) firmware 2.01. Another owner [reported that 2.01 did not work](https://segaxtreme.net/threads/old-pro-action-replay-cart-with-usb-datalink.25052/) with a different cartridge.
-- Not known: whether the link responds while a retail game is running.
+- Not known: whether the link responds while a retail game is running. The Action Replay menu has a "START WITH COMMS" option, which has not been tried.
 
 ## Packets
 
@@ -31,12 +31,44 @@ Taken from [Satlink-Linux](https://github.com/VGKintsugi/Satlink-Linux) (MIT), w
 | `01` | First packet of a read | Tested |
 | `11` | Middle packet of a read | Tested |
 | `21` | Last packet of a read | Tested |
-| `09` | Write | Source |
-| `19` | Write, then jump to the address | Source |
+| `09` | Write | Tested |
+| `19` | Write, then call the address as a subroutine | Tested |
 | `FF` | Reply: success | Tested |
 | `00` | Reply: error | Source |
 
-A read uses at least two packets, `01` then `21`.
+A read uses at least two packets, `01` then `21`. The reply to a write has a zero address and a zero count.
+
+## Saturn side
+
+Tested on 2026-12-30 by reading the console's RAM at the menu, disassembling it, and running small programs.
+
+The DataLink box handles the packets above. The Saturn never sees `5A` or `A5`. It exchanges single bytes with the box through three cartridge registers:
+
+| Address | Use |
+|---|---|
+| `0x22100001` | Bit 0 is 1 when a byte is ready |
+| `0x22180001` | Byte from the box |
+| `0x22080001` | Byte to the box |
+
+Each exchange waits for the ready bit, reads one byte, then writes one byte.
+
+The menu checks the input register on every pass. When it holds `I` (`49`), the menu calls the handler in cartridge ROM at `0x0200CA94`. The handler sends `D` and `O`, expects `I` and `N`, then reads a command byte. Command 1 reads memory. Command 9 writes memory, and calls the start address if the next flag byte is 1.
+
+### Running programs
+
+- A program that returns with `rts` goes back to the menu, and the link keeps working. No reset is needed.
+- A running program can answer the link itself. When `0x22180001` holds `I`, set `r1` to 1 and call `0x0200CA94`. The handler saves and restores every register.
+- A test program that did this in a loop answered 2,391 small reads in 10 seconds. It also accepted writes and stopped when the host set a flag in its memory.
+- No way has been found for a program to send bytes that the host did not ask for. The host has to poll.
+
+### Addresses the read command hides
+
+The handler replaces some addresses with `0x24000000`, which reads as `FF5C`. This is a check in the firmware, not a hardware limit.
+
+- `0x02000000`-`0x03FFFFFF`: cartridge ROM and link registers.
+- `0x20000000`-`0x23FFFFFF`: the uncached view of the boot ROM, low work RAM, I/O registers and cartridge ROM.
+
+Code running on the Saturn can read these addresses. Copy the data to work RAM, then read it from there.
 
 ## Measurements (2026-12-30)
 
@@ -52,4 +84,4 @@ Each extra byte costs about 71 µs, against 29 µs on the serial wire. The limit
 
 At this speed, 1 MiB takes about 81 seconds and a 650 MiB disc about 15 hours. A single-speed CD delivers 150 KiB/s, so the link is about 12 times too slow to stream a disc.
 
-Write speed has not been measured.
+Writing runs at almost the same speed: 16 KiB took 1.31 s, 12.2 KiB/s, and read back without errors.

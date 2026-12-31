@@ -39,5 +39,6 @@ If the signals are confirmed, a microcontroller could use this cable to reset or
 
 - Firmware: "ACTION REPLAY (PLUS) Version 2.01".
 - DB25 port on top, used by the [DataLink](datalink.md).
-- At the menu, reads across the cartridge area return `FF5C`. `5C` is the ID of a 4 MiB RAM cartridge.
-- The flash chips have not been identified. Do not reflash the cartridge before its contents are backed up and a recovery route exists.
+- Reads of the cartridge area through the DataLink return `FF5C`, because the firmware [hides its own ROM](datalink.md#addresses-the-read-command-hides). `5C` is the ID of a 4 MiB RAM cartridge.
+- The ROM at `0x02000000` is 256 KiB and repeats every 256 KiB. A program running on the Saturn copied it twice with identical results (SHA-1 `db5e4db9efffb22be09f12ddeee24f82c3ac1a96`). It holds the firmware, the cheat code list and saved games, so another cartridge will differ.
+- The flash chips have not been identified, and there is no tested way to recover from a failed flash. Do not reflash the cartridge until there is.
