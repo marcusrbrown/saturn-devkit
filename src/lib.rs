@@ -3,7 +3,9 @@
 pub mod link;
 pub mod memory;
 mod packet;
+pub mod pads;
 pub mod port;
+mod program;
 pub mod selftest;
 
 pub use link::{Error, Link};

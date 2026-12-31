@@ -1,6 +1,5 @@
 //! The steps of `saturn test`: load the built-in test program, watch it work and
-//! tell it to stop. The program is `saturn/test.s`, and `saturn/README.md` gives
-//! its memory layout.
+//! tell it to stop. The program is `saturn/test.s`.
 
 use std::fmt;
 use std::io::{Read, Write};
@@ -9,21 +8,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::link::{Error, Link};
+use crate::program::{self, EXIT_MARKER};
 
 const PROGRAM: &[u8] = include_bytes!("../saturn/test.prg");
-const PROGRAM_ADDRESS: u32 = 0x0601_4000;
-
-/// The status block: signature, loop counter, stop flag and exit marker.
-const STATUS: u32 = 0x0601_5000;
-const STOP: u32 = STATUS + 8;
-const CLEARED: [u8; 0x40] = [0; 0x40];
 const SIGNATURE: u32 = u32::from_be_bytes(*b"TEST");
-const EXIT_MARKER: u32 = u32::from_be_bytes(*b"END!");
 
 /// How long the tint stays on the screen for someone to see it.
 pub const VISIBLE: Duration = Duration::from_secs(4);
-/// How long the program has to write its exit marker after the stop flag is set.
-const EXIT_WAIT: Duration = Duration::from_secs(1);
 
 /// One step of the test, in the order they run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,13 +129,8 @@ pub fn run<S: Read + Write>(
             Step::Signature | Step::CounterRises | Step::SetStop => true,
             _ => false,
         };
-        let stop_not_set = may_be_running && {
-            // A cancel must not keep the program running.
-            let cancelled = cancel.swap(false, Ordering::SeqCst);
-            let result = set_stop(link);
-            cancel.fetch_or(cancelled, Ordering::SeqCst);
-            result.is_err()
-        };
+        let stop_not_set =
+            may_be_running && program::despite_cancel(cancel, || program::set_stop(link)).is_err();
         Failure {
             step,
             cause,
@@ -166,13 +152,13 @@ fn steps<S: Read + Write>(
         *step = next;
     };
 
-    link.write(STATUS, &CLEARED, &mut |_| {})?;
+    program::clear_status(link)?;
     advance(step, Step::Start);
 
-    link.run(PROGRAM_ADDRESS, PROGRAM, &mut |_| {})?;
+    program::start(link, PROGRAM)?;
     advance(step, Step::Signature);
 
-    let signature = status(link, 2)?[0];
+    let signature = program::status(link, 2)?[0];
     if signature != SIGNATURE {
         return Err(Cause::Signature(signature));
     }
@@ -189,19 +175,12 @@ fn steps<S: Read + Write>(
     }
     advance(step, Step::SetStop);
 
-    set_stop(link)?;
+    program::set_stop(link)?;
     advance(step, Step::ExitMarker);
 
-    let waiting = Instant::now();
-    loop {
-        let marker = status(link, 4)?[3];
-        if marker == EXIT_MARKER {
-            break;
-        }
-        if waiting.elapsed() >= EXIT_WAIT {
-            return Err(Cause::NoExitMarker(marker));
-        }
-        thread::sleep(Duration::from_millis(10));
+    let marker = program::wait_for_exit(link)?;
+    if marker != EXIT_MARKER {
+        return Err(Cause::NoExitMarker(marker));
     }
     advance(step, Step::CounterStops);
 
@@ -216,21 +195,8 @@ fn steps<S: Read + Write>(
     Ok(())
 }
 
-/// The first `words` words of the status block. `words` is even.
-fn status<S: Read + Write>(link: &mut Link<S>, words: usize) -> Result<Vec<u32>, Error> {
-    let bytes = link.read(STATUS, words * 4, &mut |_| {})?;
-    Ok(bytes
-        .chunks_exact(4)
-        .map(|word| u32::from_be_bytes([word[0], word[1], word[2], word[3]]))
-        .collect())
-}
-
 /// The loop counter. An 8-byte read asks for each half in its own packet, so the
 /// program cannot change the counter partway through it.
 fn counter<S: Read + Write>(link: &mut Link<S>) -> Result<u32, Error> {
-    Ok(status(link, 2)?[1])
-}
-
-fn set_stop<S: Read + Write>(link: &mut Link<S>) -> Result<(), Error> {
-    link.write(STOP, &1u32.to_be_bytes(), &mut |_| {})
+    Ok(program::status(link, 2)?[1])
 }

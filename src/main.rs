@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand};
-use saturn_devkit::{Error, Link, memory, port, selftest};
+use saturn_devkit::{Error, Link, memory, pads, port, selftest};
 
 /// Exit code after a signal such as Ctrl-C stopped a command cleanly.
 const CANCELLED: u8 = 130;
@@ -67,6 +67,8 @@ enum Command {
     },
     /// Check the whole setup with the built-in test program
     Test,
+    /// Show the controllers and their pressed buttons until Ctrl-C
+    Pads,
 }
 
 /// Why a command failed, and the exit code that says so.
@@ -142,6 +144,10 @@ fn execute(cli: Cli) -> Result<(), Failure> {
         Command::Test => {
             let (port, mut link, cancel) = connect(port)?;
             test(&mut link, &port, &cancel, selftest::VISIBLE)?;
+        }
+        Command::Pads => {
+            let (port, mut link, cancel) = connect(port)?;
+            watch_pads(&mut link, &port, &cancel, &mut say)?;
         }
     }
     Ok(())
@@ -272,6 +278,33 @@ fn test<S: Read + Write>(
     })?;
     say("The test passed.");
     Ok(())
+}
+
+/// Says what each controller port shows, once at the start and after each change.
+fn watch_pads<S: Read + Write>(
+    link: &mut Link<S>,
+    port: &str,
+    cancel: &AtomicBool,
+    say: &mut dyn FnMut(&str),
+) -> Result<(), Failure> {
+    note("Reading the controllers. Press Ctrl-C to stop.");
+    let mut shown = [const { String::new() }; 2];
+    pads::watch(link, cancel, &mut |ports| {
+        let now = match ports {
+            Some(ports) => ports.map(|port| port.to_string()),
+            None => ["no data", "no data"].map(String::from),
+        };
+        for (index, text) in now.into_iter().enumerate() {
+            if shown[index] != text {
+                say(&format!("port {}: {text}", index + 1));
+                shown[index] = text;
+            }
+        }
+    })
+    .map_err(|failure| match failure {
+        pads::Failure::Link(error) => link_failure(port, &error),
+        failure => format!("{port}: {failure}").into(),
+    })
 }
 
 fn parse_address(text: &str) -> Result<u32, String> {

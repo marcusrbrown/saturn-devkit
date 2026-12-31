@@ -6,14 +6,15 @@ SH-2 assembly programs for a Saturn at the Action Replay menu. They need only GN
 |---|---|
 | `monitor.inc` | The `MONITOR` macro. It keeps the DataLink answering while a program runs. Needs Action Replay firmware 2.01. |
 | `test.s` | Test program. It tints the picture red, with a level that changes, counts, answers the link, and returns to the menu when told to or after about a minute. |
+| `pads.s` | Controller program. It passes on the raw controller data from the SMPC once per frame, answers the link, and returns to the menu when told to or after about 10 seconds without a request. |
 
-`test.prg` is the raw image built from `test.s`.
+`test.prg` and `pads.prg` are the raw images built from these sources.
 
 ## Build
 
 ```sh
-saturn/build.sh              # writes saturn/test.prg
-saturn/build.sh out          # writes out/test.prg
+saturn/build.sh              # writes the .prg files to saturn/
+saturn/build.sh out          # writes them to out/
 ```
 
 The script uses `sh-elf-as`, `sh-elf-ld` and `sh-elf-objcopy` from `PATH`, or from `$SH_ELF_PREFIX/bin` when `SH_ELF_PREFIX` is set.
@@ -57,9 +58,10 @@ The host tool relies on these addresses.
 | `0x06015004` | Loop counter |
 | `0x06015008` | Stop flag. The host writes a non-zero value to stop the program. |
 | `0x0601500C` | Exit marker, `0x454E4421` (`END!`) |
-| `0x06015010` | Free for each program |
+| `0x06015010` | Free for each program. `pads.s` puts the SMPC status register here, as a 32-bit word. |
+| `0x06015014` | `pads.s`: the 32 SMPC output registers, one byte each |
 
-The host clears the first `0x40` bytes of the status block before it loads a program. The programs do not clear it. The test program's signature is `0x54455354` (`TEST`).
+The host clears the first `0x40` bytes of the status block before it loads a program. The programs do not clear it. The signatures are `0x54455354` (`TEST`) and `0x50414453` (`PADS`).
 
 ## Use the monitor in a program
 

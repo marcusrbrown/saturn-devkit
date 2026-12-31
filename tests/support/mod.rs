@@ -52,6 +52,7 @@ pub const STATUS: u32 = 0x0601_5000;
 pub const COUNTER: u32 = STATUS + 4;
 pub const STOP: u32 = STATUS + 8;
 pub const EXIT: u32 = STATUS + 12;
+pub const DATA: u32 = STATUS + 16;
 
 /// What the simulated console does once the program at [`PROGRAM`] is started.
 /// The program runs between packets: it counts, and leaves when the stop flag is
@@ -64,6 +65,8 @@ pub struct Program {
     pub exit_marker: Option<u32>,
     /// Keep counting after writing the exit marker.
     pub keeps_counting: bool,
+    /// What the program puts behind the four common words of its status block.
+    pub data: [u8; 36],
 }
 
 impl Default for Program {
@@ -75,6 +78,7 @@ impl Default for Program {
             counter_step: 1,
             exit_marker: Some(u32::from_be_bytes(*b"END!")),
             keeps_counting: false,
+            data: [0; 36],
         }
     }
 }
@@ -318,6 +322,7 @@ impl Console {
             self.running = true;
             self.store(STATUS, &program.signature.to_be_bytes());
             self.store(COUNTER, &program.counter_start.to_be_bytes());
+            self.store(DATA, &program.data);
         }
         if !self.running {
             return;

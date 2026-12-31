@@ -35,6 +35,7 @@ saturn read 0x00000000 0x80000 -o boot   # save memory to a file
 saturn write 0x06040000 data             # write a file to memory
 saturn run 0x06014000 saturn/test.prg    # load a program and start it
 saturn test                              # check the whole setup
+saturn pads                              # show controllers and pressed buttons until Ctrl-C
 ```
 
 Addresses and counts are decimal, or hexadecimal with `0x`. Transfers run at about 12.5 KiB/s. Use `--port` when the tool cannot choose a port itself.

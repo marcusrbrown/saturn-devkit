@@ -5,7 +5,7 @@
 # when SH_ELF_PREFIX is set and from PATH otherwise.
 set -eu
 
-programs="test"
+programs="test pads"
 max_size=4096
 
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
