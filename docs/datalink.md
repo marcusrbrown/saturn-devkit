@@ -61,6 +61,33 @@ The menu checks the input register on every pass. When it holds `I` (`49`), the 
 - A test program that did this in a loop answered 2,391 small reads in 10 seconds. It also accepted writes and stopped when the host set a flag in its memory.
 - No way has been found for a program to send bytes that the host did not ask for. The host has to poll.
 
+### Interrupted transfers
+
+The box collects a whole packet and checks its sum before it passes anything to the Saturn. It ignores a packet with a wrong sum and sends no reply. Tested results:
+
+| Interruption | Result | Fix |
+|---|---|---|
+| Any packet cut off partway | The box waits for the rest | Send 200 zero bytes. The box drops the packet and memory is unchanged, unless the zeros happen to give the right sum (about 1 time in 256). |
+| Read stopped after `01`, before `21` | Works again once `21` is sent, even after the port is reopened | Send `21` |
+| New `01` while a read is open | Link jams and the menu freezes | Power cycle |
+| `21` when no read is open | Link jams, but the menu still accepts controller input | Power cycle |
+
+Sending 200 zero bytes to an idle link does no harm. In the one jam where Reset was tried, it brought back a frozen menu, and only turning the console off and on cleared it.
+
+The box also holds a packet that is sent while the Saturn is off, and the Saturn carries it out when it is turned on. If that packet is `01`, the menu freezes at power-on, because nobody closes the read. A `09` packet does no harm.
+
+To check that the Saturn answers, write one byte to the boot ROM through its uncached view, `0x20000000`. That takes a single packet, opens no read and changes nothing. A write to `0x00000000` can change the copy in the CPU's cache, and later reads then return the wrong byte.
+
+The host cannot safely ask whether a read is open, because the wrong guess jams the link. A program must close every read that it starts.
+
+The reply to `19` arrives as soon as the program starts, not when it returns.
+
+### Memory that accepts writes
+
+The handler writes one byte at a time. On this console, random patterns and single bytes read back correctly from low work RAM, sound RAM, VDP1 video RAM and VDP2 video RAM. Sega's [sound manual](https://infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_10.htm) forbids single-byte access to sound RAM from the main CPU, so other consoles may differ. Colour RAM does not accept single-byte writes, according to [Sega's VDP2 manual](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p01_20.htm). That was not tested.
+
+Use one view of an address for both writing and reading. A write through the uncached view (`0x2xxxxxxx`) does not update the CPU's cache, so a read through the cached view can return the old bytes.
+
 ### Addresses the read command hides
 
 The handler replaces some addresses with `0x24000000`, which reads as `FF5C`. This is a check in the firmware, not a hardware limit.

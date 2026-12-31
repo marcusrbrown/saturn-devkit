@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -Eeuo pipefail {0}
+
+jobs:
+  host-tool:
+    name: host-tool
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Formatting
+        run: cargo fmt --check
+
+      - name: Lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests without hardware
+        run: cargo test --locked
+
+  saturn-programs:
+    name: saturn-programs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install SH-2 binutils
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends binutils-sh-elf shellcheck
+
+      - name: Check the build script
+        run: shellcheck saturn/build.sh
+
+      - name: Rebuild and compare with the committed programs
+        run: |
+          saturn/build.sh "$RUNNER_TEMP/programs"
+          for committed in saturn/*.prg; do
+            cmp "$committed" "$RUNNER_TEMP/programs/$(basename "$committed")"
+          done
