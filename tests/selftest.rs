@@ -26,12 +26,12 @@ const STEPS: [Step; 8] = [
 /// Packets that open the connection.
 const OPENING: usize = 1;
 // Packets after the connection is open, counted from 0.
-const CLEAR_PACKET: usize = 0;
-const RUN_PACKET: usize = 1;
-const SIGNATURE_PACKET: usize = 2;
-const SAMPLE_PACKET: usize = 4;
-const STOP_PACKET: usize = 8;
-const EXIT_PACKET: usize = 9;
+const CLEAR_PACKET: usize = 2;
+const RUN_PACKET: usize = 3;
+const SIGNATURE_PACKET: usize = 4;
+const SAMPLE_PACKET: usize = 6;
+const STOP_PACKET: usize = 10;
+const EXIT_PACKET: usize = 11;
 
 fn console(program: Program) -> Sim {
     let sim = Sim::new();
@@ -319,6 +319,33 @@ fn a_silent_link_gets_nothing_more_and_says_the_program_may_run() {
     );
     assert_eq!(stop_writes(&sim), 0);
     assert_eq!(sim.packets().len(), OPENING + SIGNATURE_PACKET + 1);
+}
+
+#[test]
+fn a_program_that_still_runs_is_stopped_before_another_is_loaded() {
+    for signature in [*b"TEST", *b"PADS"].map(u32::from_be_bytes) {
+        let sim = console(Program {
+            signature,
+            ..Program::default()
+        });
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mut link = Link::open_with_timing(sim.clone(), cancel, DEADLINE, QUIET).unwrap();
+        link.run(PROGRAM, &[0; 4], &mut |_| {}).unwrap();
+        assert!(sim.running());
+
+        sim.play(Program::default());
+        let earlier = sim.packet_count();
+        test(&sim).result.unwrap();
+        let packets = sim.packets().split_off(earlier);
+        let place = |opcode, address| {
+            packets
+                .iter()
+                .position(|packet| (packet.opcode, packet.address) == (opcode, address))
+                .expect("the packet was sent")
+        };
+        assert!(place(WRITE, STOP) < place(WRITE, STATUS));
+        assert!(place(WRITE, STATUS) < place(RUN, PROGRAM));
+    }
 }
 
 #[test]

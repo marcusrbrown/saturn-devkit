@@ -11,7 +11,7 @@ use crate::link::{Error, Link};
 use crate::program::{self, EXIT_MARKER};
 
 const PROGRAM: &[u8] = include_bytes!("../saturn/test.prg");
-const SIGNATURE: u32 = u32::from_be_bytes(*b"TEST");
+const SIGNATURE: u32 = program::TEST;
 
 /// How long the tint stays on the screen for someone to see it.
 pub const VISIBLE: Duration = Duration::from_secs(4);

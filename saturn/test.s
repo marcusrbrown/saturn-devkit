@@ -1,8 +1,6 @@
 ! Test program: tints the picture through the VDP2 colour offset, fading the red
 ! level, and answers the DataLink until the host sets the stop flag or the loop
 ! limit is reached (about a minute). Then it removes the tint and returns.
-!
-! The status block must be cleared before the program starts.
 
     .include "monitor.inc"
 
@@ -28,6 +26,10 @@
 start:
     sts.l   pr, @-r15
     mov.l   .Lstatus, r4
+    mov     #0, r0                      ! an earlier run may have left values
+    mov.l   r0, @(ST_COUNTER, r4)
+    mov.l   r0, @(ST_STOP, r4)
+    mov.l   r0, @(ST_EXIT, r4)
     mov.l   .Lsignature, r0
     mov.l   r0, @(ST_SIGNATURE, r4)
 

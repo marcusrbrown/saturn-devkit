@@ -3,7 +3,6 @@
 ! host sets the stop flag, or after about 10 seconds without a request.
 !
 ! Interrupts stay off while it runs, because the menu also uses the SMPC.
-! The status block must be cleared before the program starts.
 
     .include "monitor.inc"
 
@@ -50,6 +49,9 @@ start:
     mov.l   .Lireg0, r9
     mov.l   .Ltvstat, r10
     mov     #0, r11
+    mov.l   r11, @(ST_COUNTER, r8)      ! an earlier run may have left values
+    mov.l   r11, @(ST_STOP, r8)
+    mov.l   r11, @(ST_EXIT, r8)
     mov.l   .Lsignature, r0
     mov.l   r0, @(ST_SIGNATURE, r8)
 

@@ -11,7 +11,7 @@ use crate::link::{Error, Link};
 use crate::program::{self, EXIT_MARKER};
 
 const PROGRAM: &[u8] = include_bytes!("../saturn/pads.prg");
-const SIGNATURE: u32 = u32::from_be_bytes(*b"PADS");
+const SIGNATURE: u32 = program::PADS;
 /// Words of the status block: 4 common ones, the SMPC status and 8 of its output,
 /// rounded up to an even count.
 const WORDS: usize = 14;

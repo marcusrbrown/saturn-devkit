@@ -67,7 +67,7 @@ The box collects a whole packet and checks its sum before it passes anything to 
 
 | Interruption | Result | Fix |
 |---|---|---|
-| Any packet cut off partway | The box waits for the rest | Send 200 zero bytes. The box drops the packet and memory is unchanged. |
+| Any packet cut off partway | The box waits for the rest | Send 200 zero bytes. The box drops the packet and memory is unchanged, unless the zeros happen to give the right sum (about 1 time in 256). |
 | Read stopped after `01`, before `21` | Works again once `21` is sent, even after the port is reopened | Send `21` |
 | New `01` while a read is open | Link jams and the menu freezes | Power cycle |
 | `21` when no read is open | Link jams, but the menu still accepts controller input | Power cycle |
@@ -85,6 +85,8 @@ The reply to `19` arrives as soon as the program starts, not when it returns.
 ### Memory that accepts writes
 
 The handler writes one byte at a time. On this console, random patterns and single bytes read back correctly from low work RAM, sound RAM, VDP1 video RAM and VDP2 video RAM. Sega's [sound manual](https://infochunk.com/saturn/segahtml_en/hard/scsp/hon/p01_10.htm) forbids single-byte access to sound RAM from the main CPU, so other consoles may differ. Colour RAM does not accept single-byte writes, according to [Sega's VDP2 manual](https://infochunk.com/saturn/segahtml_en/hard/vdp2/hon/p01_20.htm). That was not tested.
+
+Use one view of an address for both writing and reading. A write through the uncached view (`0x2xxxxxxx`) does not update the CPU's cache, so a read through the cached view can return the old bytes.
 
 ### Addresses the read command hides
 

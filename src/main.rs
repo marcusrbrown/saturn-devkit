@@ -117,7 +117,7 @@ fn main() -> ExitCode {
 fn execute(cli: Cli) -> Result<(), Failure> {
     let port = cli.port;
     match cli.command {
-        Command::Find => say(&find(port)?),
+        Command::Find => print(writeln!(io::stdout(), "{}", find(port)?))?,
         Command::Read {
             address,
             count,

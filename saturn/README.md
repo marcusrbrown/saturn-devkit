@@ -61,7 +61,7 @@ The host tool relies on these addresses.
 | `0x06015010` | Free for each program. `pads.s` puts the SMPC status register here, as a 32-bit word. |
 | `0x06015014` | `pads.s`: the 32 SMPC output registers, one byte each |
 
-The host clears the first `0x40` bytes of the status block before it loads a program. The programs do not clear it. The signatures are `0x54455354` (`TEST`) and `0x50414453` (`PADS`).
+Each program clears its counter, stop flag and exit marker when it starts. The `saturn` tool also clears the first `0x40` bytes before it loads a program, so old values cannot pass for new ones. The signatures are `0x54455354` (`TEST`) and `0x50414453` (`PADS`).
 
 ## Use the monitor in a program
 

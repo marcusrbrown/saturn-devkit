@@ -40,7 +40,9 @@ saturn pads                              # show controllers and pressed buttons 
 
 Addresses and counts are decimal, or hexadecimal with `0x`. Transfers run at about 12.5 KiB/s. Use `--port` when the tool cannot choose a port itself.
 
-Exit codes are 0 for success, 1 for a failure, 2 for wrong usage and 130 after Ctrl-C.
+Exit codes are 0 for success, 1 for a failure, 2 for wrong usage and 130 after Ctrl-C. Ctrl-C is the normal way to stop `saturn pads`, so that exits with 0.
+
+The Action Replay menu keeps its own code and data in both banks of work RAM. `0x06014000` to `0x060C0000` was free at the menu, so load programs and data there. The built-in programs use `0x06014000` to `0x06015040`. Let a program return to the menu before you load another over it.
 
 ### What it refuses
 

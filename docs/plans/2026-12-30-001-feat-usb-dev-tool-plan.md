@@ -1,7 +1,7 @@
 ---
 title: "feat: Add a Rust USB development tool for the Saturn"
 type: feat
-status: active
+status: completed
 date: 2026-12-30
 origin: docs/brainstorms/2026-12-30-usb-dev-tool-requirements.md
 ---

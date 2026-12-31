@@ -15,11 +15,22 @@ pub(crate) const STATUS: u32 = 0x0601_5000;
 const STOP: u32 = STATUS + 8;
 const CLEARED: [u8; 0x40] = [0; 0x40];
 pub(crate) const EXIT_MARKER: u32 = u32::from_be_bytes(*b"END!");
+pub(crate) const TEST: u32 = u32::from_be_bytes(*b"TEST");
+pub(crate) const PADS: u32 = u32::from_be_bytes(*b"PADS");
 
 /// How long a program has to write its exit marker after the stop flag is set.
 const EXIT_WAIT: Duration = Duration::from_secs(1);
 
+/// Clears the status block. A built-in program that is still running is stopped
+/// first: loading another over it would destroy the code that it returns to.
 pub(crate) fn clear_status<S: Read + Write>(link: &mut Link<S>) -> Result<(), Error> {
+    let words = status(link, 4)?;
+    if [TEST, PADS].contains(&words[0]) && words[3] != EXIT_MARKER {
+        // A running program answers at once. Without an answer, these are only old
+        // values in memory.
+        set_stop(link)?;
+        wait_for_exit(link)?;
+    }
     link.write(STATUS, &CLEARED, &mut |_| {})
 }
 
@@ -54,10 +65,44 @@ pub(crate) fn wait_for_exit<S: Read + Write>(link: &mut Link<S>) -> Result<u32, 
 }
 
 /// Runs `action` with the cancel flag lifted, so that a cancel does not keep a
-/// program running.
-pub(crate) fn despite_cancel<T>(cancel: &AtomicBool, action: impl FnOnce() -> T) -> T {
-    let cancelled = cancel.swap(false, Ordering::SeqCst);
-    let result = action();
-    cancel.fetch_or(cancelled, Ordering::SeqCst);
-    result
+/// program running. If another cancel interrupts it, it runs again.
+pub(crate) fn despite_cancel<T>(
+    cancel: &AtomicBool,
+    mut action: impl FnMut() -> Result<T, Error>,
+) -> Result<T, Error> {
+    let mut cancelled = false;
+    loop {
+        cancelled |= cancel.swap(false, Ordering::SeqCst);
+        let result = action();
+        if !matches!(result, Err(Error::Cancelled)) {
+            cancel.fetch_or(cancelled, Ordering::SeqCst);
+            return result;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_cancel_does_not_skip_the_action() {
+        for before in [false, true] {
+            let cancel = AtomicBool::new(before);
+            let mut attempts = 0;
+            let result = despite_cancel(&cancel, || {
+                attempts += 1;
+                if attempts < 3 {
+                    cancel.store(true, Ordering::SeqCst);
+                    return Err(Error::Cancelled);
+                }
+                Ok(attempts)
+            });
+            assert_eq!(result.unwrap(), 3);
+            assert!(cancel.load(Ordering::SeqCst), "the flag is left set");
+        }
+        let cancel = AtomicBool::new(false);
+        despite_cancel(&cancel, || Ok(())).unwrap();
+        assert!(!cancel.load(Ordering::SeqCst));
+    }
 }

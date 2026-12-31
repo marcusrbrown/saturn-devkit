@@ -18,6 +18,6 @@ Build with `cargo build --release`. Turn the Saturn on and leave it at the Actio
 | Power on after that | Turn the console on, then `saturn read 0 16` | The menu accepts input, and the read works | Pass |
 | Cable pulled | Pull the USB cable during a read | An error within a few seconds that says to check the cable, and no output file | Pass |
 
-Regions other than high work RAM can hold menu data. Read them first, and write the old bytes back afterwards.
+The menu keeps data in most of these regions. `0x06014000` to `0x060C0000` was free. Anywhere else, read the old bytes first and write them back afterwards.
 
 The boot ROM hash depends on the console's region and version. The one above is "Overseas v1.00a (941115)".
