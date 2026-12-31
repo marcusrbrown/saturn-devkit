@@ -49,7 +49,7 @@ The other planned projects need the same connection. Without a shared base, each
 - R2. The tool checks that the Saturn answers before it starts a transfer.
 
 **Memory**
-- R3. The developer can read any address range to the screen or to a file.
+- R3. The developer can read any address range that the firmware allows, to the screen or to a file. The tool refuses a range that the firmware hides, and says so.
 - R4. The developer can write a file to a chosen address.
 - R5. The connection refuses to write to the cartridge area or to the console's internal save memory. This covers direct writes, program loads and other programs that use the connection. This version has no override.
 
@@ -112,7 +112,7 @@ The other planned projects need the same connection. Without a shared base, each
 - **Live memory access is in the first stage:** a running program can call the Action Replay's own USB handler. A test on the console answered 2,391 reads in 10 seconds this way.
 - **The host always asks first:** no way has been found for a program to send bytes on its own, so programs leave results in memory for the tool to read.
 - **Port matching uses the USB product name:** the DataLink's USB ID is shared with many other devices. The product name is narrower but not unique, so two matches stop the tool instead of making it guess.
-- **Protected areas are refused, not warned about:** a stray write could damage the only working connection or erase saved games. Everything else the tool writes is cleared by turning the console off. The limit covers what the tool sends, not what a loaded program does.
+- **Only known-safe memory is writable:** work RAM and video RAM. Everything else is refused, not warned about. A stray write could damage the only working connection or erase saved games. What the tool can write is cleared by turning the console off. The limit covers what the tool sends, not what a loaded program does.
 - **The Python reader is temporary:** `tools/datalink_read.py` is removed once the Rust tool gives the same results.
 
 ---
@@ -129,7 +129,6 @@ The other planned projects need the same connection. Without a shared base, each
 
 ### Deferred to Planning
 
-- [Affects R5][Technical] Can the cartridge's 4 MiB of expansion RAM be written without any risk to its flash?
 - [Affects R6][Technical] Which memory does the Action Replay menu use? `0x06014000`-`0x060C0000` was empty at the menu and safe to load into.
 - [Affects R11][Technical] Should the monitor call the Action Replay's handler or carry its own copy? The handler is smaller. A copy would work with other firmware versions.
 - [Affects R11][Technical] How often must a program call the monitor, and what happens if a transfer stops halfway?

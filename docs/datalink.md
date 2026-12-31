@@ -61,6 +61,23 @@ The menu checks the input register on every pass. When it holds `I` (`49`), the 
 - A test program that did this in a loop answered 2,391 small reads in 10 seconds. It also accepted writes and stopped when the host set a flag in its memory.
 - No way has been found for a program to send bytes that the host did not ask for. The host has to poll.
 
+### Interrupted transfers
+
+The box collects a whole packet and checks its sum before it passes anything to the Saturn. It ignores a packet with a wrong sum and sends no reply. Tested results:
+
+| Interruption | Result | Fix |
+|---|---|---|
+| Any packet cut off partway | The box waits for the rest | Send 200 zero bytes. The box drops the packet and memory is unchanged. |
+| Read stopped after `01`, before `21` | Works again once `21` is sent, even after the port is reopened | Send `21` |
+| New `01` while a read is open | Link jams and the menu freezes | Power cycle |
+| `21` when no read is open | Link jams | Power cycle |
+
+Sending 200 zero bytes to an idle link does no harm. In the one jam where Reset was tried, it brought back a frozen menu, and only turning the console off and on cleared it.
+
+The host cannot safely ask whether a read is open, because the wrong guess jams the link. A program must close every read that it starts.
+
+The reply to `19` arrives as soon as the program starts, not when it returns.
+
 ### Addresses the read command hides
 
 The handler replaces some addresses with `0x24000000`, which reads as `FF5C`. This is a check in the firmware, not a hardware limit.
